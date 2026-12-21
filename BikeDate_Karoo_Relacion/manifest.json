@@ -2,9 +2,9 @@
   "label": "Bike Date Relacion",
   "packageName": "com.bikedate.relacion",
   "latestApkUrl": "https://github.com/josfp1/relacindemarchaskaroo/releases/latest/download/app-release.apk",
-  "latestVersion": "1.6",
-  "latestVersionCode": 7,
+  "latestVersion": "1.7",
+  "latestVersionCode": 8,
   "developer": "Bike Date",
   "description": "Campo de relacion de marcha (dientes plato / dientes pinon).",
-  "releaseNotes": "Tabla de 3 bicis (Pulse, Factor, Alma) con deteccion automatica."
+  "releaseNotes": "Bici segun perfil: road=Pulse, gravel=Factor, mtgrv=Alma."
 }

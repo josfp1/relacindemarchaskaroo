@@ -61,7 +61,8 @@ class RelacionDataType(
                 var c = Cfg.BICIS.filter { if (doble) it.platos.size >= 2 else it.platos.size == 1 }
                 pinon.max?.let { n -> c.filter { it.cassette.size == n }.takeIf { it.isNotEmpty() }?.let { c = it } }
                 if (c.size <= 1) return c.firstOrNull()
-                val nombre = perfil.lowercase()
+                val nombre = perfil.trim().lowercase()
+                c.firstOrNull { b -> b.claves.any { nombre == it } }?.let { return it }
                 c.firstOrNull { b -> b.claves.any { nombre.contains(it) } }?.let { return it }
                 c.firstOrNull { it.tipo.equals(tipo, ignoreCase = true) }?.let { return it }
                 return c.first()

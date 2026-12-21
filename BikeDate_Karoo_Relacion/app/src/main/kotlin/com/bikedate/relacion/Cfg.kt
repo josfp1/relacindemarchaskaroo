@@ -10,7 +10,7 @@ object Cfg {
         val nombre: String,
         val platos: IntArray,
         val cassette: IntArray,
-        /** palabras que, si aparecen en el nombre del perfil del Karoo, eligen esta bici */
+        /** nombre del perfil del Karoo (road, gravel, mtgrv) u otras palabras que eligen esta bici */
         val claves: List<String>,
         /** tipo de actividad del perfil del Karoo (RIDE, GRAVEL, MOUNTAIN_BIKE...) */
         val tipo: String,
@@ -20,17 +20,17 @@ object Cfg {
         Bici(
             "Pulse", intArrayOf(35, 48),
             intArrayOf(10, 11, 12, 13, 14, 15, 17, 19, 21, 24, 28, 33),   // SRAM 10-33, 12 v.
-            listOf("pulse", "carretera", "road"), "RIDE",
+            listOf("road", "pulse"), "RIDE",
         ),
         Bici(
             "Factor", intArrayOf(38),
             intArrayOf(10, 11, 12, 13, 15, 17, 19, 21, 24, 28, 32, 36),   // SRAM 10-36, 12 v.
-            listOf("factor", "gravel"), "GRAVEL",
+            listOf("gravel", "factor"), "GRAVEL",
         ),
         Bici(
             "Alma", intArrayOf(36),
             intArrayOf(10, 12, 14, 16, 18, 21, 24, 28, 32, 36, 42, 50),   // SRAM Eagle 10-50, 12 v.
-            listOf("alma", "mtb", "montana", "btt"), "MOUNTAIN_BIKE",
+            listOf("mtgrv", "alma"), "MOUNTAIN_BIKE",
         ),
     )
 
