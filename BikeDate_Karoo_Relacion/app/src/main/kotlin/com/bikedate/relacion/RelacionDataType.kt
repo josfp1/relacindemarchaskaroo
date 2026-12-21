@@ -44,7 +44,10 @@ class RelacionDataType(
 ) : DataTypeImpl(extension, TYPE_ID) {
 
     /** Lo que sabemos de un cambio (delantero o trasero) */
-    data class Lado(val marcha: Int? = null, val dientes: Int? = null)
+    data class Lado(val marcha: Int? = null, val dientes: Int? = null, val max: Int? = null) {
+        /** Junta dos lecturas: lo que falte en una se toma de la otra */
+        fun con(o: Lado) = Lado(marcha ?: o.marcha, dientes ?: o.dientes, max ?: o.max)
+    }
 
     data class Lectura(val plato: Lado, val pinon: Lado) {
         /** Dientes del plato: los del Karoo o, si no llegan, los de Cfg */
@@ -70,22 +73,34 @@ class RelacionDataType(
             }
     }
 
-    private fun lado(state: StreamState, campoMarcha: String, campoDientes: String): Lado {
+    private fun lado(state: StreamState, campoMarcha: String, campoDientes: String, campoMax: String): Lado {
         if (state !is StreamState.Streaming) return Lado()
         val v = state.dataPoint.values
-        return Lado(v[campoMarcha]?.toInt(), v[campoDientes]?.toInt()?.takeIf { it > 0 })
+        return Lado(
+            v[campoMarcha]?.toInt(),
+            v[campoDientes]?.toInt()?.takeIf { it > 0 },
+            v[campoMax]?.toInt()?.takeIf { it > 0 },
+        )
     }
 
+    private fun platoDe(st: StreamState) = lado(
+        st, DataType.Field.SHIFTING_FRONT_GEAR, DataType.Field.SHIFTING_FRONT_GEAR_TEETH, DataType.Field.SHIFTING_FRONT_GEAR_MAX,
+    )
+
+    private fun pinonDe(st: StreamState) = lado(
+        st, DataType.Field.SHIFTING_REAR_GEAR, DataType.Field.SHIFTING_REAR_GEAR_TEETH, DataType.Field.SHIFTING_REAR_GEAR_MAX,
+    )
+
+    // Se escuchan los tres tipos de cambio del Karoo y se junta lo que llegue de cada uno
     private fun lecturaFlow(): Flow<Lectura> {
+        val todo = karooSystem.streamDataFlow(DataType.Type.SHIFTING_GEARS)
+            .onStart { emit(StreamState.Idle) }
         val delante = karooSystem.streamDataFlow(DataType.Type.SHIFTING_FRONT_GEAR)
             .onStart { emit(StreamState.Idle) }
         val detras = karooSystem.streamDataFlow(DataType.Type.SHIFTING_REAR_GEAR)
             .onStart { emit(StreamState.Idle) }
-        return combine(delante, detras) { d, t ->
-            Lectura(
-                lado(d, DataType.Field.SHIFTING_FRONT_GEAR, DataType.Field.SHIFTING_FRONT_GEAR_TEETH),
-                lado(t, DataType.Field.SHIFTING_REAR_GEAR, DataType.Field.SHIFTING_REAR_GEAR_TEETH),
-            )
+        return combine(todo, delante, detras) { g, d, t ->
+            Lectura(platoDe(d).con(platoDe(g)), pinonDe(t).con(pinonDe(g)))
         }.distinctUntilChanged()
     }
 
@@ -152,9 +167,9 @@ class RelacionDataType(
         val qd = l.pinonDientes
         val detalle = when {
             pd != null && qd != null ->
-                "$pd x $qd" + if (l.desdeCfg) "  (T${l.pinon.marcha ?: "-"})" else ""
+                "$pd x $qd" + if (l.desdeCfg) "  (reserva T${l.pinon.marcha ?: "-"}/${l.pinon.max ?: "?"})" else "  (Karoo)"
             l.plato.marcha != null || l.pinon.marcha != null ->
-                "D${l.plato.marcha ?: "-"} / T${l.pinon.marcha ?: "-"}  sin dientes"
+                "D${l.plato.marcha ?: "-"}/${l.plato.max ?: "?"} T${l.pinon.marcha ?: "-"}/${l.pinon.max ?: "?"} sin dientes"
             else -> "sin datos del cambio"
         }
         val peque = texto(h * 0.12f, negrita = false)
