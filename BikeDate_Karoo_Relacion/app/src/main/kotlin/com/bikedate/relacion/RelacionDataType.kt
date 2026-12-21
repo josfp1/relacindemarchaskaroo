@@ -1,6 +1,12 @@
 package com.bikedate.relacion
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.widget.RemoteViews
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.internal.Emitter
@@ -8,8 +14,8 @@ import io.hammerhead.karooext.internal.ViewEmitter
 import io.hammerhead.karooext.models.DataPoint
 import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.OnStreamState
-import io.hammerhead.karooext.models.ShowCustomStreamState
 import io.hammerhead.karooext.models.StreamState
+import io.hammerhead.karooext.models.UpdateGraphicConfig
 import io.hammerhead.karooext.models.ViewConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,42 +23,62 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * Relacion de la combinacion actual = dientes del plato / dientes del pinon.
- * Ej.: 40 x 20 -> 2.00
+ * Relacion de la combinacion actual = dientes del plato / dientes del pinon (ej. 40 x 20 -> 2.00).
  *
- * Lee del Karoo el tipo SHIFTING_GEARS (campos *_GEAR_TEETH). Los dientes solo llegan
- * si estan configurados en los ajustes del sensor de cambio (AXS / Di2) del Karoo.
+ * Lee del Karoo los tipos SHIFTING_FRONT_GEAR y SHIFTING_REAR_GEAR (campos *_GEAR_TEETH).
+ * El campo se dibuja como imagen (igual que Carbos) y muestra debajo lo que llega del cambio:
+ *   "40 x 20"            -> dientes conocidos
+ *   "D2 / T5 sin dientes" -> el Karoo sabe la marcha pero no los dientes
+ *   "sin datos del cambio" -> no llega nada
  */
 class RelacionDataType(
     private val karooSystem: KarooSystemService,
     extension: String,
 ) : DataTypeImpl(extension, TYPE_ID) {
 
-    /** Relacion actual, o null si no hay datos de dientes. */
-    private fun relacionFlow(): Flow<Double?> =
-        karooSystem.streamDataFlow(DataType.Type.SHIFTING_GEARS)
-            .map { state ->
-                if (state is StreamState.Streaming) {
-                    val values = state.dataPoint.values
-                    val plato = values[DataType.Field.SHIFTING_FRONT_GEAR_TEETH]
-                    val pinon = values[DataType.Field.SHIFTING_REAR_GEAR_TEETH]
-                    if (plato != null && pinon != null && plato > 0 && pinon > 0) plato / pinon else null
-                } else {
-                    null
-                }
-            }
-            .distinctUntilChanged()
+    /** Lo que sabemos de un cambio (delantero o trasero) */
+    data class Lado(val marcha: Int? = null, val dientes: Int? = null)
 
-    // Valor numerico (por si otro campo o el FIT lo quieren usar)
+    data class Lectura(val plato: Lado, val pinon: Lado) {
+        val relacion: Double?
+            get() {
+                val p = plato.dientes
+                val q = pinon.dientes
+                return if (p != null && q != null && p > 0 && q > 0) p.toDouble() / q else null
+            }
+    }
+
+    private fun lado(state: StreamState, campoMarcha: String, campoDientes: String): Lado {
+        if (state !is StreamState.Streaming) return Lado()
+        val v = state.dataPoint.values
+        return Lado(v[campoMarcha]?.toInt(), v[campoDientes]?.toInt()?.takeIf { it > 0 })
+    }
+
+    private fun lecturaFlow(): Flow<Lectura> {
+        val delante = karooSystem.streamDataFlow(DataType.Type.SHIFTING_FRONT_GEAR)
+            .onStart { emit(StreamState.Idle) }
+        val detras = karooSystem.streamDataFlow(DataType.Type.SHIFTING_REAR_GEAR)
+            .onStart { emit(StreamState.Idle) }
+        return combine(delante, detras) { d, t ->
+            Lectura(
+                lado(d, DataType.Field.SHIFTING_FRONT_GEAR, DataType.Field.SHIFTING_FRONT_GEAR_TEETH),
+                lado(t, DataType.Field.SHIFTING_REAR_GEAR, DataType.Field.SHIFTING_REAR_GEAR_TEETH),
+            )
+        }.distinctUntilChanged()
+    }
+
+    // Valor numerico (por si se quiere usar en otro sitio)
     override fun startStream(emitter: Emitter<StreamState>) {
         val job = CoroutineScope(Dispatchers.IO).launch {
-            relacionFlow().collect { r ->
+            lecturaFlow().collect { l ->
+                val r = l.relacion
                 emitter.onNext(
                     if (r != null) {
                         StreamState.Streaming(DataPoint(dataTypeId, values = mapOf(DataType.Field.SINGLE to r)))
@@ -65,15 +91,60 @@ class RelacionDataType(
         emitter.setCancellable { job.cancel() }
     }
 
-    // Vista: el Karoo pinta el campo con su estilo normal; nosotros le damos el texto con 2 decimales
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
+        emitter.onNext(UpdateGraphicConfig(showHeader = false))
+        val w = config.viewSize.first.coerceAtLeast(50)
+        val h = config.viewSize.second.coerceAtLeast(50)
         val job = CoroutineScope(Dispatchers.IO).launch {
-            relacionFlow().collect { r ->
-                val texto = if (r != null) String.format(Locale.US, "%.2f", r) else "--"
-                emitter.onNext(ShowCustomStreamState(texto, null))
+            val flujo = if (config.preview) {
+                kotlinx.coroutines.flow.flowOf(Lectura(Lado(2, 40), Lado(5, 20)))
+            } else {
+                lecturaFlow()
+            }
+            flujo.collect { l ->
+                val rv = RemoteViews(context.packageName, R.layout.relacion_view)
+                rv.setImageViewBitmap(R.id.imagen, dibujar(w, h, l))
+                emitter.updateView(rv)
             }
         }
         emitter.setCancellable { job.cancel() }
+    }
+
+    private fun texto(tam: Float, negrita: Boolean = true) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.BLACK
+        textSize = tam
+        textAlign = Paint.Align.CENTER
+        typeface = if (negrita) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
+
+    private fun dibujar(w: Int, h: Int, l: Lectura): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.WHITE)
+        val cx = w / 2f
+
+        val etiqueta = texto(h * 0.15f)
+        c.drawText("RELACION", cx, h * 0.18f, etiqueta)
+
+        val r = l.relacion
+        val valor = if (r != null) String.format(Locale.US, "%.2f", r) else "--"
+        val grande = texto(h * 0.42f)
+        // que quepa a lo ancho
+        while (grande.measureText("8.88") > w * 0.9f && grande.textSize > 10f) grande.textSize -= 2f
+        c.drawText(valor, cx, h * 0.66f, grande)
+
+        val pd = l.plato.dientes
+        val qd = l.pinon.dientes
+        val detalle = when {
+            pd != null && qd != null -> "$pd x $qd"
+            l.plato.marcha != null || l.pinon.marcha != null ->
+                "D${l.plato.marcha ?: "-"} / T${l.pinon.marcha ?: "-"}  sin dientes"
+            else -> "sin datos del cambio"
+        }
+        val peque = texto(h * 0.12f, negrita = false)
+        while (peque.measureText(detalle) > w * 0.95f && peque.textSize > 8f) peque.textSize -= 1f
+        c.drawText(detalle, cx, h * 0.92f, peque)
+        return bmp
     }
 
     companion object {

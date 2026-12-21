@@ -7,7 +7,7 @@
     <DataType
         description="@string/relacion_description"
         displayName="@string/relacion"
-        graphical="false"
+        graphical="true"
         icon="@drawable/ic_relacion"
         previewValue="2.00"
         typeId="relacion" />
