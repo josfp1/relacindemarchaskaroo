@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- plato grande + pinon pequeno -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M8,4a6,6 0,1 0,0.01 0zM8,7a3,3 0,1 1,-0.01 0z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M18,13a3,3 0,1 0,0.01 0zM18,15a1,1 0,1 1,-0.01 0z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3,19h18v2h-18z" />
+</vector>

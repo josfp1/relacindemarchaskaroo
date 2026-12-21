@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Bike Date Relacion</string>
+    <string name="extension_name">Bike Date</string>
+    <string name="relacion">Relacion</string>
+    <string name="relacion_description">Relacion de la combinacion actual: dientes del plato / dientes del pinon (ej. 40/20 = 2.00)</string>
+</resources>

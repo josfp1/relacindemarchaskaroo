@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ExtensionInfo
+    displayName="@string/extension_name"
+    icon="@drawable/ic_relacion"
+    id="bikedate"
+    scansDevices="false">
+    <DataType
+        description="@string/relacion_description"
+        displayName="@string/relacion"
+        graphical="false"
+        icon="@drawable/ic_relacion"
+        previewValue="2.00"
+        typeId="relacion" />
+</ExtensionInfo>
