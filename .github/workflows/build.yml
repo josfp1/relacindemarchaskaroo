@@ -17,8 +17,11 @@ jobs:
         with:
           gradle-version: "8.7"
       - name: Compilar
-        run: gradle --no-daemon app:assembleRelease
+        run: |
+          cd BikeDate_Karoo_*
+          ls
+          gradle --no-daemon app:assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: BikeDate-Relacion-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: BikeDate_Karoo_*/app/build/outputs/apk/release/*.apk
