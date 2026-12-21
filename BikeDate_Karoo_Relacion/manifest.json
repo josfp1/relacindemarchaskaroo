@@ -2,9 +2,9 @@
   "label": "Bike Date Relacion",
   "packageName": "com.bikedate.relacion",
   "latestApkUrl": "https://github.com/josfp1/relacindemarchaskaroo/releases/latest/download/app-release.apk",
-  "latestVersion": "1.1",
-  "latestVersionCode": 2,
+  "latestVersion": "1.2",
+  "latestVersionCode": 3,
   "developer": "Bike Date",
   "description": "Campo de relacion de marcha (dientes plato / dientes pinon).",
-  "releaseNotes": "Pantalla de app y manifest para el Karoo."
+  "releaseNotes": "Firma fija para poder actualizar."
 }

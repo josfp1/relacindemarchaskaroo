@@ -1,0 +1,3 @@
+
+# clave de firma: se crea en la compilacion desde el secreto KEYSTORE_B64
+*.keystore
