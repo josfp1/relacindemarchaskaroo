@@ -2,9 +2,9 @@
   "label": "Bike Date Relacion",
   "packageName": "com.bikedate.relacion",
   "latestApkUrl": "https://github.com/josfp1/relacindemarchaskaroo/releases/latest/download/app-release.apk",
-  "latestVersion": "1.3",
-  "latestVersionCode": 4,
+  "latestVersion": "1.4",
+  "latestVersionCode": 5,
   "developer": "Bike Date",
   "description": "Campo de relacion de marcha (dientes plato / dientes pinon).",
-  "releaseNotes": "Campo dibujado como imagen y diagnostico del cambio."
+  "releaseNotes": "Dientes de reserva (38T, 10-36T) si el Karoo no los pasa."
 }

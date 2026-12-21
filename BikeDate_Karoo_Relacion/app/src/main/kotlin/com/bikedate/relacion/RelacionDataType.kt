@@ -47,10 +47,25 @@ class RelacionDataType(
     data class Lado(val marcha: Int? = null, val dientes: Int? = null)
 
     data class Lectura(val plato: Lado, val pinon: Lado) {
+        /** Dientes del plato: los del Karoo o, si no llegan, los de Cfg */
+        val platoDientes: Int? get() = plato.dientes ?: Cfg.PLATO
+
+        /** Dientes del pinon: los del Karoo o, si no llegan, la marcha trasera sobre el cassette de Cfg */
+        val pinonDientes: Int?
+            get() {
+                pinon.dientes?.let { return it }
+                val m = pinon.marcha ?: return null
+                val n = Cfg.CASSETTE.size
+                if (m < 1 || m > n) return null
+                return if (Cfg.MARCHA1_ES_GRANDE) Cfg.CASSETTE[n - m] else Cfg.CASSETTE[m - 1]
+            }
+
+        val desdeCfg: Boolean get() = plato.dientes == null || pinon.dientes == null
+
         val relacion: Double?
             get() {
-                val p = plato.dientes
-                val q = pinon.dientes
+                val p = platoDientes
+                val q = pinonDientes
                 return if (p != null && q != null && p > 0 && q > 0) p.toDouble() / q else null
             }
     }
@@ -133,10 +148,11 @@ class RelacionDataType(
         while (grande.measureText("8.88") > w * 0.9f && grande.textSize > 10f) grande.textSize -= 2f
         c.drawText(valor, cx, h * 0.66f, grande)
 
-        val pd = l.plato.dientes
-        val qd = l.pinon.dientes
+        val pd = l.platoDientes
+        val qd = l.pinonDientes
         val detalle = when {
-            pd != null && qd != null -> "$pd x $qd"
+            pd != null && qd != null ->
+                "$pd x $qd" + if (l.desdeCfg) "  (T${l.pinon.marcha ?: "-"})" else ""
             l.plato.marcha != null || l.pinon.marcha != null ->
                 "D${l.plato.marcha ?: "-"} / T${l.pinon.marcha ?: "-"}  sin dientes"
             else -> "sin datos del cambio"
