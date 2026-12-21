@@ -11,7 +11,9 @@ import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.internal.Emitter
 import io.hammerhead.karooext.internal.ViewEmitter
+import io.hammerhead.karooext.models.ActiveRideProfile
 import io.hammerhead.karooext.models.DataPoint
+import io.hammerhead.karooext.models.KarooEvent
 import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.OnStreamState
 import io.hammerhead.karooext.models.StreamState
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -49,18 +52,42 @@ class RelacionDataType(
         fun con(o: Lado) = Lado(marcha ?: o.marcha, dientes ?: o.dientes, max ?: o.max)
     }
 
-    data class Lectura(val plato: Lado, val pinon: Lado) {
-        /** Dientes del plato: los del Karoo o, si no llegan, los de Cfg */
-        val platoDientes: Int? get() = plato.dientes ?: Cfg.PLATO
+    data class Lectura(val plato: Lado, val pinon: Lado, val perfil: String = "", val tipo: String = "") {
 
-        /** Dientes del pinon: los del Karoo o, si no llegan, la marcha trasera sobre el cassette de Cfg */
+        /** Bici de Cfg que encaja con lo que llega (doble plato, n. de pinones y perfil del Karoo) */
+        val bici: Cfg.Bici?
+            get() {
+                val doble = l2(plato.max) >= 2 || plato.marcha != null
+                var c = Cfg.BICIS.filter { if (doble) it.platos.size >= 2 else it.platos.size == 1 }
+                pinon.max?.let { n -> c.filter { it.cassette.size == n }.takeIf { it.isNotEmpty() }?.let { c = it } }
+                if (c.size <= 1) return c.firstOrNull()
+                val nombre = perfil.lowercase()
+                c.firstOrNull { b -> b.claves.any { nombre.contains(it) } }?.let { return it }
+                c.firstOrNull { it.tipo.equals(tipo, ignoreCase = true) }?.let { return it }
+                return c.first()
+            }
+
+        private fun l2(x: Int?) = x ?: 0
+
+        val platoDientes: Int?
+            get() {
+                plato.dientes?.let { return it }
+                val b = bici ?: return null
+                if (b.platos.size == 1) return b.platos[0]
+                val m = plato.marcha ?: return null
+                val n = b.platos.size
+                if (m < 1 || m > n) return null
+                return if (Cfg.PLATO1_ES_PEQUENO) b.platos[m - 1] else b.platos[n - m]
+            }
+
         val pinonDientes: Int?
             get() {
                 pinon.dientes?.let { return it }
+                val b = bici ?: return null
                 val m = pinon.marcha ?: return null
-                val n = Cfg.CASSETTE.size
+                val n = b.cassette.size
                 if (m < 1 || m > n) return null
-                return if (Cfg.MARCHA1_ES_GRANDE) Cfg.CASSETTE[n - m] else Cfg.CASSETTE[m - 1]
+                return if (Cfg.MARCHA1_ES_GRANDE) b.cassette[n - m] else b.cassette[m - 1]
             }
 
         val desdeCfg: Boolean get() = plato.dientes == null || pinon.dientes == null
@@ -99,8 +126,11 @@ class RelacionDataType(
             .onStart { emit(StreamState.Idle) }
         val detras = karooSystem.streamDataFlow(DataType.Type.SHIFTING_REAR_GEAR)
             .onStart { emit(StreamState.Idle) }
-        return combine(todo, delante, detras) { g, d, t ->
-            Lectura(platoDe(d).con(platoDe(g)), pinonDe(t).con(pinonDe(g)))
+        val perfil = karooSystem.consumerFlow<ActiveRideProfile>()
+            .map { Pair(it.profile.name, it.profile.defaultActivityType) }
+            .onStart { emit(Pair("", "")) }
+        return combine(todo, delante, detras, perfil) { g, d, t, pf ->
+            Lectura(platoDe(d).con(platoDe(g)), pinonDe(t).con(pinonDe(g)), pf.first, pf.second)
         }.distinctUntilChanged()
     }
 
@@ -167,7 +197,7 @@ class RelacionDataType(
         val qd = l.pinonDientes
         val detalle = when {
             pd != null && qd != null ->
-                "$pd x $qd" + if (l.desdeCfg) "  (reserva T${l.pinon.marcha ?: "-"}/${l.pinon.max ?: "?"})" else "  (Karoo)"
+                "$pd x $qd" + if (l.desdeCfg) "  ${l.bici?.nombre ?: "?"}" else "  (Karoo)"
             l.plato.marcha != null || l.pinon.marcha != null ->
                 "D${l.plato.marcha ?: "-"}/${l.plato.max ?: "?"} T${l.pinon.marcha ?: "-"}/${l.pinon.max ?: "?"} sin dientes"
             else -> "sin datos del cambio"
@@ -193,4 +223,9 @@ fun KarooSystemService.streamDataFlow(dataTypeId: String): Flow<StreamState> {
             removeConsumer(listenerId)
         }
     }
+}
+
+inline fun <reified T : KarooEvent> KarooSystemService.consumerFlow(): Flow<T> = callbackFlow {
+    val listenerId = addConsumer<T> { trySend(it) }
+    awaitClose { removeConsumer(listenerId) }
 }
