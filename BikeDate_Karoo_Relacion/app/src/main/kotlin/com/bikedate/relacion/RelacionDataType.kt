@@ -221,6 +221,7 @@ class RelacionDataType(
         val peque = texto(h * 0.12f, negrita = false, color = tema.etiqueta)
         while (peque.measureText(detalle) > w * 0.95f && peque.textSize > 8f) peque.textSize -= 1f
         c.drawText(detalle, cx, h * 0.92f, peque)
+        Temas.borde(c, RectF(0f, 0f, w.toFloat(), h.toFloat()), 14f, tema)
         return bmp
     }
 
