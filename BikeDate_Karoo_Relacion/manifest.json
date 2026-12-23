@@ -2,9 +2,9 @@
   "label": "Bike Date Relacion",
   "packageName": "com.bikedate.relacion",
   "latestApkUrl": "https://github.com/josfp1/relacindemarchaskaroo/releases/latest/download/app-release.apk",
-  "latestVersion": "1.9",
-  "latestVersionCode": 10,
+  "latestVersion": "2.0",
+  "latestVersionCode": 11,
   "developer": "Bike Date",
   "description": "Campo de relacion de marcha (dientes plato / dientes pinon).",
-  "releaseNotes": "Esquinas redondeadas como los campos nativos."
+  "releaseNotes": "Modo dia/noche como los campos nativos y letra Barlow Semi Condensed."
 }

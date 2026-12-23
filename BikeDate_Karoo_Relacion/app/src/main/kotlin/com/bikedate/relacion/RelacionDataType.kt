@@ -162,6 +162,7 @@ class RelacionDataType(
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val w = config.viewSize.first.coerceAtLeast(50)
         val h = config.viewSize.second.coerceAtLeast(50)
+        Temas.cargar(context)
         val job = CoroutineScope(Dispatchers.IO).launch {
             val flujo = if (config.preview) {
                 kotlinx.coroutines.flow.flowOf(Lectura(Lado(2, 40), Lado(5, 20)))
@@ -170,18 +171,26 @@ class RelacionDataType(
             }
             flujo.collect { l ->
                 val rv = RemoteViews(context.packageName, R.layout.relacion_view)
-                rv.setImageViewBitmap(R.id.imagen, dibujar(w, h, l))
+                // version de dia y de noche; el Karoo muestra la que toca segun su modo
+                synchronized(this@RelacionDataType) {
+                    tema = Temas.DIA
+                    rv.setImageViewBitmap(R.id.imagen_dia, dibujar(w, h, l))
+                    tema = Temas.NOCHE
+                    rv.setImageViewBitmap(R.id.imagen_noche, dibujar(w, h, l))
+                }
                 emitter.updateView(rv)
             }
         }
         emitter.setCancellable { job.cancel() }
     }
 
-    private fun texto(tam: Float, negrita: Boolean = true) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.BLACK
+    @Volatile private var tema = Temas.DIA
+
+    private fun texto(tam: Float, negrita: Boolean = true, color: Int = tema.texto) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
         textSize = tam
         textAlign = Paint.Align.CENTER
-        typeface = if (negrita) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        typeface = if (negrita) Temas.negrita() else Temas.media()
     }
 
     private fun dibujar(w: Int, h: Int, l: Lectura): Bitmap {
@@ -189,10 +198,10 @@ class RelacionDataType(
         val c = Canvas(bmp)
         // esquinas redondeadas como los campos nativos del Karoo
         c.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 14f, 14f, Path.Direction.CW) })
-        c.drawColor(Color.WHITE)
+        c.drawColor(tema.fondo)
         val cx = w / 2f
 
-        val etiqueta = texto(h * 0.15f)
+        val etiqueta = texto(h * 0.15f, color = tema.etiqueta)
         c.drawText("RELACION", cx, h * 0.18f, etiqueta)
 
         val r = l.relacion
@@ -211,7 +220,7 @@ class RelacionDataType(
                 "D${l.plato.marcha ?: "-"}/${l.plato.max ?: "?"} T${l.pinon.marcha ?: "-"}/${l.pinon.max ?: "?"} sin dientes"
             else -> "sin datos del cambio"
         }
-        val peque = texto(h * 0.12f, negrita = false)
+        val peque = texto(h * 0.12f, negrita = false, color = tema.etiqueta)
         while (peque.measureText(detalle) > w * 0.95f && peque.textSize > 8f) peque.textSize -= 1f
         c.drawText(detalle, cx, h * 0.92f, peque)
         return bmp
