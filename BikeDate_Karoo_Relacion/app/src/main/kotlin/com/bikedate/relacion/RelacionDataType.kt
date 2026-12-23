@@ -171,12 +171,10 @@ class RelacionDataType(
             }
             flujo.collect { l ->
                 val rv = RemoteViews(context.packageName, R.layout.relacion_view)
-                // version de dia y de noche; el Karoo muestra la que toca segun su modo
+                // modo dia / noche del Karoo
                 synchronized(this@RelacionDataType) {
-                    tema = Temas.DIA
-                    rv.setImageViewBitmap(R.id.imagen_dia, dibujar(w, h, l))
-                    tema = Temas.NOCHE
-                    rv.setImageViewBitmap(R.id.imagen_noche, dibujar(w, h, l))
+                    tema = Temas.de(context)
+                    rv.setImageViewBitmap(R.id.imagen, dibujar(w, h, l))
                 }
                 emitter.updateView(rv)
             }
