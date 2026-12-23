@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.widget.RemoteViews
 import io.hammerhead.karooext.KarooSystemService
@@ -185,6 +187,8 @@ class RelacionDataType(
     private fun dibujar(w: Int, h: Int, l: Lectura): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
+        // esquinas redondeadas como los campos nativos del Karoo
+        c.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 14f, 14f, Path.Direction.CW) })
         c.drawColor(Color.WHITE)
         val cx = w / 2f
 

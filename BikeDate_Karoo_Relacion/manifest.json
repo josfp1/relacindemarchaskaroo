@@ -2,9 +2,9 @@
   "label": "Bike Date Relacion",
   "packageName": "com.bikedate.relacion",
   "latestApkUrl": "https://github.com/josfp1/relacindemarchaskaroo/releases/latest/download/app-release.apk",
-  "latestVersion": "1.8",
-  "latestVersionCode": 9,
+  "latestVersion": "1.9",
+  "latestVersionCode": 10,
   "developer": "Bike Date",
   "description": "Campo de relacion de marcha (dientes plato / dientes pinon).",
-  "releaseNotes": "La bici se elige primero por el nombre del perfil (road/gravel/mtgrv); arregla la Factor monoplato."
+  "releaseNotes": "Esquinas redondeadas como los campos nativos."
 }
