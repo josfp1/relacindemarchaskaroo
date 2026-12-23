@@ -199,8 +199,10 @@ class RelacionDataType(
         c.drawColor(tema.fondo)
         val cx = w / 2f
 
-        val etiqueta = texto(h * 0.15f, color = tema.etiqueta)
-        c.drawText("RELACION", cx, h * 0.18f, etiqueta)
+        // titulo como los campos nativos: mismo tamano y color del texto (blanco de noche, negro de dia)
+        val etiqueta = texto(h * 0.20f, color = tema.texto)
+        while (etiqueta.measureText("RELACION") > w * 0.9f && etiqueta.textSize > 8f) etiqueta.textSize -= 1f
+        c.drawText("RELACION", cx, h * 0.22f, etiqueta)
 
         val r = l.relacion
         val valor = if (r != null) String.format(Locale.US, "%.2f", r) else "--"
